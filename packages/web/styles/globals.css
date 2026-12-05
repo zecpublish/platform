@@ -106,6 +106,8 @@
 :root:not(.dark) {
   --board-surface: hsl(var(--card));
   --board-reply: hsl(var(--card));
+  --board-thread-edge: 1px;
+  --board-thread-surface: #f5f7fa;
   --board-field: #f5f7fa;
   --board-outline: #101417;
   --board-border: #8a969d;
@@ -137,6 +139,36 @@
   color-scheme: inherit;
   background: hsl(var(--background));
   font-family: var(--font-mono), monospace;
+}
+
+.dark .board-surface {
+  --board-post-surface: #07110c;
+}
+
+.pinned-message > h2,
+.pinned-message > article {
+  background-image: var(--pinned-background);
+  background-size: 100% 100%;
+}
+
+.pinned-message > h2 {
+  background-color: #00e9c2;
+}
+
+.pinned-message > article {
+  --board-outline: transparent;
+  --board-post-surface: #00e9c2;
+}
+
+.pinned-message > article :is(span, a, svg, [aria-label="Poll"]):not([data-board-composer] *) {
+  --board-text-primary: #03272d;
+  --board-text-muted: #15434a;
+  --board-byline: #15434a;
+  --board-shield: #23535a;
+  --board-action: #07353a;
+  --board-mint: #075548;
+  --board-track: rgb(3 39 45 / 18%);
+  --board-hover: rgb(3 39 45 / 8%);
 }
 
 [data-composer-field] :is(textarea, input):focus,

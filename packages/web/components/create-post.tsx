@@ -88,7 +88,7 @@ export default function CreatePost({ isReply, isLiking, voteOption, boardName = 
   }
   const notice = copied === 'address' ? '' : copied === 'link' ? 'Payment link copied.' : copied
   const onCopy = () => { if (address) void copy(address, 'address') }
-  return <div className="w-full">
+  return <div className="w-full" data-board-composer="">
     <span role="status" className="sr-only">{copied === 'address' ? 'Board address copied.' : ''}</span>
     {review ? <PaymentView subject={subject} address={address} secondAddress={secondAddress} uri={uri}
       regtestTools={quote?.regtestTools && uri ? <RegtestControls key={uri} uri={uri} /> : undefined}

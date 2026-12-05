@@ -244,7 +244,7 @@ test('mempool preview drops, mines and confirms without prematurely recording so
   })
   assert.deepEqual(await syncBoard(db, config), { tip: true, pending: true, confirmed: false })
   assert.equal(await syncBoard(db, config), undefined)
-  const expected = { txid: 'memo', body: 'Preview', block_height: null, board: 'news' }
+  const expected = { txid: 'memo', body: 'Preview', block_height: null, confirmations: null, board: 'news' }
   assert.deepEqual(await getPendingPosts(db, { board: 'NEWS', search: 'pre' }), [expected])
   assert.deepEqual(await getPendingPosts(db, { board: 'other' }), [])
   assert.deepEqual(await getPendingPosts(db, {}, Date.now() + 91000), [])
@@ -266,7 +266,7 @@ test('mempool preview drops, mines and confirms without prematurely recording so
   mined.push({ ...candidate, height: tip })
   assert.deepEqual(await syncBoard(db, config), { tip: false, pending: true, confirmed: false })
   assert.equal(await syncMempool(db, config), undefined)
-  assert.deepEqual(await getPendingPosts(db), [{ ...expected, block_height: tip }])
+  assert.deepEqual(await getPendingPosts(db), [{ ...expected, block_height: tip, confirmations: 1 }])
   assert.equal(await getPostsCount(db), 0)
   tip++
   unavailable = true
