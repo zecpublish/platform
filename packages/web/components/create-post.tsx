@@ -1,194 +1,109 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBoardConnected } from '@/components/board-updates'
 
-import { Icons } from "./icons";
-import QRCode from "./ui/qrcode";
-import { VStack } from "./ui/vstack";
-import { Button } from "./ui/button";
-import EllipsisBoxWrapper from "./ellipsis-box";
-import { Textarea } from "./ui/textarea";
-import { Text } from "./ui/text";
-import { useResizeObserver } from "@/hooks/use-resize-observer";
-import { HStack } from "./ui/hstack";
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { boardQuote } from '@/data/wallet/quote'
+import { PinBid } from './board-ui/pin-bid'
+import { parseBidZats, parsePoll, paymentUri, zecAmount } from '@/lib/board'
+import { ComposerView, PaymentView } from './board-ui/composer-view'
+import { ComposerBoardSelect, newBoardOption } from './board-ui/composer-board-select'
+import { RegtestControls } from './regtest-controls'
+import { paymentQrSvg } from './ui/qrcode/payment-qr'
 
-const copyTextToClipboard = async (text: string) => {
-  if (!navigator.clipboard) {
-    return;
-  }
-  return await navigator.clipboard.writeText(text);
+interface ComposerProps {
+  isReply?: boolean
+  isLiking?: boolean
+  voteOption?: number
+  boards?: string[]
+  boardName?: string
+  post?: { txid: string, reply_zaddr?: string }
+  onClose?: () => void
 }
 
-const tileWidth = 246;
-const zaddr = "u1mpqagwcatyxa6q5pkpvgmpv4swf6hs9qyq67f7qy4e6vwq6ev9samuy23qncymyva3ykuhwk2kk9p7a0avsnp20r4c0lky76q0yjdt3c5857h6vkeje9gzlqzzv96tmhfzy66wa6r4zuqhryc53rkhuu2h9dal0f8hvvdqvnwql06nj08xq4m3wmpr5mvnmxqeu9a6499aerjhk4efj";
-
-const byteSize = (str: string) => new Blob([str]).size;
-
-function memoToBytes(str: string): Uint8Array {
-  return new TextEncoder().encode(str); // no padding
-}
-
-// 2️⃣ Convert bytes to Base64
-function bytesToBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== "undefined") {
-    return Buffer.from(bytes).toString("base64");
-  }
-  let binary = "";
-  const len = bytes.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-function encodeMemoForUri(str: string): string {
-  const bytes = memoToBytes(str);
-  const base64 = bytesToBase64(bytes);
-  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export default function CreatePost({ isReply, isLiking, post, onClose, ...props }: {
-  isReply?: boolean,
-  isLiking?: boolean,
-  post?: { txid: string, reply_zaddr?: string },
-  onClose?: () => void,
-}) {
-  const [memo, setMemo] = useState('');
-  const [step, setStep] = useState(isLiking ? 1 : 0);
-  const [error, setError] = useState('');
-  // const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const elementRef = useRef<HTMLDivElement>(null);
-  const dimensions = useResizeObserver({
-    ref: elementRef,
-    box: 'border-box',
-  });
-  const amount = 0.001;
-  const placeholder = isLiking ? "" : (isReply ? "Write your reply here…" : "Write your post here…")
-  const isPoll = false;
-  const pollBuilder = {};
-  const boardName = '';
-
-  const encodedMemo = encodeMemoForUri(
-    (isLiking && post) ? `LIKE::${post.txid}` : (
-      isPoll ? `POLL::${JSON.stringify(pollBuilder)}`
-      : `${boardName ? `BOARD::${boardName} ` : ''}${(isReply && post) ? `REPLY::${post.txid} ` : ""}${memo}`
-    ) 
-  );
-
-  // const encodedMemo = toBase64(memo).replace('=', '');
-  const zcashAddr = post?.reply_zaddr ? `zcash:?address=${zaddr}&amount=${amount}&memo=${encodedMemo}&address.1=${post.reply_zaddr}&amount.1=${amount}&memo.1=${encodedMemo}`
-   : `zcash:${zaddr}?amount=${amount}&memo=${encodedMemo}`;
-
-  // const encodedMemo = 
-  //   isPoll ? toBase64("POLL::" + JSON.stringify(pollBuilder))
-  //   : `${toBase64(`${boardName ? `BOARD::${boardName} ` : boardInput ? `BOARD::${boardInput} ` : ""}${isReply ? `REPLY::${post.id} ` : ""}${replyBody}`)}`
-
+export default function CreatePost({ isReply, isLiking, voteOption, boardName = '', boards = [], post, onClose }: ComposerProps) {
+  const connected = useBoardConnected()
+  const [poll, setPoll] = useState(false)
+  const [body, setBody] = useState('')
+  const [options, setOptions] = useState(['', ''])
+  const [selection, setSelection] = useState(boardName)
+  const [customName, setCustomName] = useState('')
+  const newBoard = selection === newBoardOption
+  const board = newBoard ? customName.trim().toLowerCase() : selection
+  const boardValid = newBoard ? /^\w+$/.test(board) : /^\w*$/.test(board)
+  const destinations = Array.from(new Set([boardName, ...boards, newBoard ? '' : selection].filter(Boolean))).sort()
+  const destination = !post && <ComposerBoardSelect boards={destinations} selected={selection} onSelect={setSelection} />
+  const [review, setReview] = useState(!!(isLiking || voteOption))
+  const [copied, setCopied] = useState('')
   useEffect(() => {
-    if (byteSize(encodedMemo) >= 512) {
-      setError(`Zcash memos are capped to 512 bytes, please shorten your post by ${byteSize(encodedMemo) - 512} bytes.`);
-    // } else if (memo?.length > 280) {
-    //   setError('Tweets are limited to 280 characters, please shorten your post.');
-    } else {
-      setError('');
+    if (copied !== 'address') return
+    const timeout = setTimeout(() => setCopied(''), 2000)
+    return () => clearTimeout(timeout)
+  }, [copied])
+  const [bidDraft, setBidDraft] = useState<string | null>(null)
+  const bid = bidDraft !== null
+  const boostTxid = isLiking ? post?.txid : undefined
+  const wallet = useQuery({ queryKey: ['board-wallet', boostTxid ?? ''], queryFn: async () => {
+    const response = await fetch('/board/params' + (boostTxid ? '?boost=' + encodeURIComponent(boostTxid) : ''), { cache: 'no-store' })
+    if (!response.ok) throw new Error('Board wallet unavailable')
+    return await response.json() as NonNullable<Awaited<ReturnType<typeof boardQuote>>> & { regtestTools: boolean }
+  }, refetchInterval: query => query.state.data ? (connected ? 30000 : 15000) : 5000 })
+  const quote = wallet.isError ? undefined : wallet.data
+  const address = quote?.zaddr
+  const bidPrice = isLiking ? quote?.zats.boost : !post && !poll ? quote?.zats.announcement : null
+  const suggested = isLiking ? quote?.zats.suggestedBoost : quote?.zats.suggestedAnnouncement
+  const selectedBid = bid ? parseBidZats(bidDraft) : suggested ?? null
+  const amount = bid ? (bidPrice && selectedBid && selectedBid >= bidPrice ? selectedBid : undefined) : quote?.zats.post
+  const price = amount ? zecAmount(amount) : '…'
+  const bidControl = quote && bidPrice && suggested ? <PinBid suggested={suggested} enabled={bid} liking={!!isLiking} minimum={bidPrice}
+    postMinimum={quote.zats.post} targetScore={quote.zats.targetScore} value={bidDraft ?? zecAmount(suggested)} amount={selectedBid}
+    onToggle={checked => setBidDraft(checked ? zecAmount(suggested) : null)} onEdit={setBidDraft} />
+    : bid && quote && isLiking ? <button type="button" onClick={() => setBidDraft(null)}>Pin bid unavailable · Use a standard like</button> : undefined
+
+  const fields = Object.fromEntries(options.map((label, i) => ['o' + (i + 1), label.trim()]))
+  const prefix = board ? 'BOARD::' + board + ' ' : ''
+  let memo = prefix + (isReply ? 'REPLY::' + post?.txid + ' ' : '') + body.trim()
+  if (poll) memo = prefix + 'POLL::' + JSON.stringify({ q: body.trim(), ...fields })
+  if (isLiking) memo = 'LIKE::' + post?.txid
+  if (voteOption) memo = 'VOTE::' + post?.txid + '::' + voteOption
+  const bytes = new TextEncoder().encode(memo).length
+  const valid = bytes <= 512 && (isLiking || voteOption || (body.trim() && boardValid && (!poll || !!parsePoll(memo))))
+  const replyAddress = post?.reply_zaddr
+  const network = address?.startsWith('uregtest1') ? /^(uregtest1|zregtestsapling1)/
+    : address?.startsWith('utest1') ? /^(utest1|ztestsapling1)/ : /^(u1|zs1)/
+  const secondAddress = (isReply || isLiking) && replyAddress && network.test(replyAddress) ? replyAddress : undefined
+  const uri = address && amount && valid ? paymentUri(address, memo, amount, secondAddress, quote?.zats.post) : ''
+  const qr = useMemo(() => review && uri ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(paymentQrSvg(uri)) : undefined, [review, uri])
+  const subject = voteOption ? 'vote' : isLiking ? 'like' : isReply ? 'reply' : poll ? 'poll' : bid ? 'announcement' : 'post'
+
+  const walletStatus = !address ? (wallet.isError ? 'Board wallet unavailable. Retrying…' : 'Connecting to the board wallet…') : ''
+  async function copy(value: string, kind: 'address' | 'link') {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(kind)
+    } catch {
+      setCopied(kind === 'address' ? 'Clipboard unavailable. Allow clipboard access to copy the address.' : 'Copy the link from Open in wallet.')
     }
-  }, [byteSize, encodedMemo]);
-
-  // const elementRef = useResizeObserver(onResize);
-
-  return (
-    <>
-      <div className="flex flex-1 w-full" ref={elementRef} />
-      {{
-        [0]: (
-          <>
-            <Textarea
-              className="min-h-32 dark:bg-background text-black dark:text-white dark:border-2 dark:border-white"
-              placeholder={placeholder}
-              value={memo}
-              onChange={e => setMemo(e.target.value)}
-            />
-            {error && (
-              <span className="text-red-500">{error}</span>
-            )}
-            <div className="flex row bg-gradient-dark dark:bg-gradient w-full p-3 py-2">
-              <div className="w-full">
-                <div className="text-white dark:text-black">
-                  <EllipsisBoxWrapper className="font-mono" text={zaddr} offset={6} />
-                </div>
-              </div>
-              <Icons.miniQrCode className="ml-3 text-white dark:text-black" />
-              <Icons.miniCopy
-                className="ml-2 text-primary"
-                style={{ filter: 'drop-shadow(1px 1px 0px rgba(0, 0, 0, .7))' }}
-                onClick={() => copyTextToClipboard(zcashAddr)}
-              />
-            </div>
-            <div className="flex w-full row justify-between">
-              <div className="flex flex-1" />
-              <Button variant="secondary" className="text-black" onClick={() => !error && setStep(1)} disabled={!!error}>
-                SUBMIT POST
-              </Button>
-            </div>
-          </>
-        ),
-        [1]: (
-          <>
-            {[{ bg: 'white', linearGradient: ['#00F5A0', '#00D9F5'], stroke: 'transparent', borderColor: 'black', borderWidth: '4px' }].map(({ bg, linearGradient, stroke, borderColor, borderWidth }) => (
-              // <VStack className="mx-2 mb-4 items-center" alignment="center" style={{ background: bg, padding: 20, borderRadius: '4px' }}>
-              <VStack alignment="center" className="mb-4 bg-gray-950 border-2 border-black dark:border-white w-full pt-8 pb-10 relative">
-                <div className="absolute top-4 right-4">
-                  <Icons.close color="white" onClick={() => onClose ? onClose() : setStep(0)} />
-                </div>
-                <Text className="mb-4 text-xl text-white leading-[24px] md:text-2xl lg:md:text-3xl" font="mono">
-                  Send
-                  <Text className="text-primary mx-4">0.001 ZEC</Text>
-                  to
-                </Text>
-                <QRCode
-                  backgroundColor={false}
-                  enableLinearGradient={Boolean(linearGradient)}
-                  linearGradient={linearGradient}
-                  color={stroke}
-                  includeMargin={true}
-                  size={Math.min(Math.round(((dimensions.width || 48) - 48)), 348) || tileWidth}
-                  value={zcashAddr}
-                  logoBackgroundColor="bg-gray-900"
-                  logoBorderRadius={0}
-                  logoMargin={8}
-                  svgLogo={<Icons.zcashQrCodeGradient />}
-                  svgLogoSize={44}
-                  logoSize={44}
-                />
-                <VStack alignment="center" className="pt-6">
-                  <Text font="mono" onClick={() => setStep(0)}>
-                    Waiting for funds...
-                  </Text>
-                </VStack>
-              </VStack>
-            ))}
-            <div className="flex row bg-gradient-dark dark:bg-gradient w-full p-3 py-2">
-              <div className="w-full">
-                <div className="text-white dark:text-black">
-                  <EllipsisBoxWrapper className="font-mono" text={zaddr} offset={6} />
-                </div>
-              </div>
-              <Icons.miniQrCode className="ml-3 text-white dark:text-black" />
-              <Icons.miniCopy
-                className="ml-2 text-primary"
-                style={{ filter: 'drop-shadow(1px 1px 0px rgba(0, 0, 0, .7))' }}
-                onClick={() => copyTextToClipboard(zcashAddr)}
-              />
-            </div>
-            <div className="flex w-full row justify-between">
-              {/* <div className="flex flex-1" /> */}
-              {/* <Button variant="secondary" className="text-black" onClick={() => setStep(0)}>
-                SUBMIT POST
-              </Button> */}
-            </div>
-          </>
-        )
-      }[step]}
-    </>
-  );
+  }
+  const notice = copied === 'address' ? '' : copied === 'link' ? 'Payment link copied.' : copied
+  const onCopy = () => { if (address) void copy(address, 'address') }
+  return <div className="w-full">
+    <span role="status" className="sr-only">{copied === 'address' ? 'Board address copied.' : ''}</span>
+    {review ? <PaymentView subject={subject} address={address} secondAddress={secondAddress} uri={uri}
+      regtestTools={quote?.regtestTools && uri ? <RegtestControls key={uri} uri={uri} /> : undefined}
+      memo={memo} total={secondAddress && amount && quote ? zecAmount(amount + quote.zats.post) : price} price={price} authorPrice={quote && zecAmount(quote.zats.post)}
+      bidControl={bidControl} quoteInfo={quote?.nextPriceHeight ? 'Current base rate applies through block ' + (quote.nextPriceHeight - 1) + '.' : undefined} copied={copied === 'address'} notice={walletStatus || notice}
+      qr={qr}
+      closeLabel={onClose ? 'Close' : 'Edit'} onClose={() => onClose ? onClose() : setReview(false)}
+      onCopy={onCopy} onCopyLink={() => void copy(uri, 'link')} />
+    : <ComposerView title={isReply ? 'Write a reply' : poll ? 'Create a poll' : 'Write a post'}
+      poll={poll} switchable={!post} reply={!!isReply} body={body} board={customName} options={options}
+      destination={destination} newBoard={newBoard} bytes={bytes} price={price} ready={!!uri}
+      address={address} copied={copied === 'address'} status={(newBoard && customName && !boardValid) ? 'Use letters, numbers or underscores for the board name.' : walletStatus || notice}
+      bidControl={bidControl} onMode={value => { setPoll(value); setBidDraft(null) }} onBody={setBody} onBoard={setCustomName}
+      onOption={(index, label) => setOptions(options.map((old, i) => i === index ? label : old))}
+      onAddOption={() => setOptions([...options, ''])}
+      onReview={() => { setCopied(''); setReview(true) }} onCopy={onCopy} />}
+  </div>
 }
-

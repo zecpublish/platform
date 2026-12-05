@@ -1,35 +1,10 @@
-version: '3' # Version of the Docker Compose file format
 services:
-  letsencrypt-nginx-proxy-companion:
-    image: jrcs/letsencrypt-nginx-proxy-companion
-    restart: always
-    container_name: letsencrypt-nginx-proxy-companion
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      - "nginx-conf:/etc/nginx/conf.d"
-      - "nginx-vhost:/etc/nginx/vhost.d"
-      - "html:/usr/share/nginx/html"
-      - "certs:/etc/nginx/certs:rw"
-    depends_on: # Make sure we start nginx proxy container first
-        - nginx-proxy
-  database:
+  nextapp:
+    networks: [default, nginx-proxy]
     environment:
-      - POSTGRES_MAIN_DB=zpublish_staging
-      - POSTGRES_MULTIPLE_DATABASES=zpublish_staging
-  api:
-    environment:
-      - VIRTUAL_HOST=staging.zpublish.org
-      - VIRTUAL_PORT=8081
-  nginx-proxy:
-    ports:
-      - "80:80"
-      - "443:443"
+      VIRTUAL_HOST: ${BOARD_HOST:-staging.zpublish.org}
+      VIRTUAL_PORT: 3000
+      LETSENCRYPT_HOST: ${BOARD_HOST:-staging.zpublish.org}
 networks:
-  default:
-    external:
-      name: nginx-proxy
-volumes: # Names of volumes that out containers will share. Those will persist on docker's host machine.
-  nginx-conf:
-  nginx-vhost:
-  html:
-  certs:COPY
+  nginx-proxy:
+    external: true

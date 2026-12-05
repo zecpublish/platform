@@ -1,4 +1,5 @@
-import { Kysely, sql, Transaction } from 'kysely'
+import { Kysely, sql } from 'kysely'
+import { announcementFloor, decayedAmount } from '../../lib/board'
 import { Database } from '../index';
 import { InsertableBoardPosts, BoardPostsRow } from './posts.table';
 
@@ -41,20 +42,19 @@ export async function findPostByTxid(
   return post;
 }
 
-export async function getAllPosts(
-  db: Kysely<Database>,
-  startIndex: number,
-  endIndex: number,
-): Promise<BoardPostsRow[] | undefined> {
-  const posts = await db
-    .selectFrom('board_posts')
-    .selectAll()
-    .orderBy('id', 'desc')
-    .offset(startIndex)
-    .limit(endIndex - startIndex)
-    .execute();
+export interface BoardFilter { board?: string, search?: string, threadsOnly?: boolean }
 
-  return posts;
+function boardPosts(db: Kysely<Database>, filter: BoardFilter) {
+  let query = db.selectFrom('board_posts')
+  if (filter.board) query = query.where('board_name', '=', filter.board.toLowerCase())
+  if (filter.search) query = query.where(sql<boolean>`instr(lower(memo), lower(${filter.search})) > 0`)
+  if (filter.threadsOnly) query = query.where('reply_to_post', 'is', null)
+  return query
+}
+
+export function getAllPosts(db: Kysely<Database>, startIndex: number, endIndex: number, filter: BoardFilter = {}) {
+  return boardPosts(db, filter).selectAll().orderBy('id', 'desc')
+    .offset(startIndex).limit(endIndex - startIndex).execute()
 }
 
 export async function getAllPostsByReplyId(
@@ -79,17 +79,9 @@ export async function getAllPostsByReplyId(
   return posts;
 }
 
-export async function getPostsCount(
-  db: Kysely<Database>,
-): Promise<number> {
-  const result = await db
-    .selectFrom('board_posts')
-    .select(sql`COUNT(*)`.as('count'))
-    .executeTakeFirst();
-
-  const postsCount: number = Number(result?.count) ?? 0;
-
-  return postsCount;
+export async function getPostsCount(db: Kysely<Database>, filter: BoardFilter = {}) {
+  const result = await boardPosts(db, filter).select(db.fn.countAll<number>().as('count')).executeTakeFirstOrThrow()
+  return result.count
 }
 
 export async function getBoardNames(
@@ -100,7 +92,7 @@ export async function getBoardNames(
     .select(sql`DISTINCT board_name`.as('board_name'))
     .execute();
 
-  return result.map((col) => col.board_name).filter(n => typeof n === 'string')
+  return result.map((col) => col.board_name).filter((n): n is string => typeof n === 'string')
 }
 
 
@@ -134,73 +126,20 @@ export async function getBoardNames(
 //   return user
 // }
 
-export async function getDecayedPinned(
-  db: Kysely<Database>,
-) {
-  const posts = await db
-    .selectFrom('board_posts')
-    .where('amount', '>=', 1000000)
-    .orderBy('amount', 'desc')
-    .selectAll('board_posts')
-    .execute();
-
-  const postsWithAdjustedPrice = posts.map((post) =>
-    ({ ...post, decayed_amount: Math.round(post.amount - (Date.now() - (+post.datetime * 1000)) / 200) })
-  );
-  return postsWithAdjustedPrice.sort((a, b) => b.decayed_amount - a.decayed_amount)[0]
+export async function getDecayedPinned(db: Kysely<Database>, now = Date.now()) {
+  // Subtracting the same current time from every score cannot change their order.
+  const winner = await db.selectFrom('board_posts').selectAll()
+    .where('amount', '>=', announcementFloor)
+    .orderBy(sql<number>`amount + 5 * cast(datetime as integer)`, 'desc')
+    .orderBy('amount', 'desc').orderBy('id', 'asc').executeTakeFirst()
+  return winner && { ...winner, decayed_amount: decayedAmount(winner.amount, Number(winner.datetime), now) }
 }
 
-export async function getLikeCount(
-  db: Kysely<Database>,
-  txid: string,
-): Promise<number> {
-  const count = await db
-    .selectFrom('likes')
-    .select(db.fn.count('id').as('count'))
-    .where('post_txid', '=', txid)
-    .executeTakeFirst();
-  
-  return Number(count?.count ?? 0);
-}
-
-export async function setPostLikes(
-  db: Kysely<Database>,
-  txid: string,
-  likedTxid: string,
-  amount: number,
-  likes: number,
-): Promise<void> {
-  const post = await findPostByTxid(db, likedTxid);
-  if (!post) {
-    return;
-  }
-  const insertedLike = await db
-    .insertInto('likes')
-    .values({
-      post_id: post.id,
-      txid,
-      post_txid: likedTxid,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow()
-  
-  if (insertedLike) {
-    await db
-      .updateTable('board_posts')
-      .where('txid', '=', likedTxid)
-      .set({ amount, likes })
-      .execute()
-  }
-}
-
-export async function setPostReplyCount(
-  db: Kysely<Database>,
-  txid: string,
-  reply_count: number,
-): Promise<void> {
-  await db
-    .updateTable('board_posts')
-    .where('txid', '=', txid)
-    .set({ reply_count })
-    .execute()
+export function getPendingPosts(db: Kysely<Database>, filter: BoardFilter = {}, now = Date.now()) {
+  let query = db.selectFrom('pending_posts as p').select(['p.txid', 'p.body', 'p.board', 'p.block_height'])
+    .where('p.observed_at', '>=', now - 90000)
+    .where(eb => eb.not(eb.exists(eb.selectFrom('board_posts').select('id').whereRef('board_posts.txid', '=', 'p.txid'))))
+  if (filter.board) query = query.where('p.board', '=', filter.board.toLowerCase())
+  if (filter.search) query = query.where(sql<boolean>`instr(lower(p.body), lower(${filter.search})) > 0`)
+  return query.orderBy('p.block_height', 'desc').orderBy('p.txid').limit(50).execute()
 }

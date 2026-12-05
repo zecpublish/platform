@@ -1,8 +1,6 @@
-import Link from "next/link"
+import { SyncStatus } from "@/components/sync-status"
 
 import { marketingConfig } from "@/config/landing";
-import { cn } from "@/lib/utils"
-import { buttonVariants } from "@/components/ui/button"
 import { MainNav } from "@/components/main-nav"
 import { SiteFooter } from "@/components/site-footer"
 import Providers from "./providers";
@@ -16,30 +14,11 @@ export default async function MarketingLayout({
 }: MarketingLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="z-40 bg-gradient-dark dark:bg-gradient">
+      <header className="z-40 bg-black dark:bg-gradient">
         <div className="container">
           <div className="flex h-20 items-center justify-between py-6">
             <MainNav items={marketingConfig.mainNav} />
-            <nav className="flex gap-2">
-              {/* <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "px-4 text-white dark:text-black border border-white dark:border-black dark:hover:text-white"
-                )}
-              >
-                LOGIN
-              </Link>
-              <Link
-                href="/signup"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "px-4 text-white dark:text-black border border-white dark:border-black dark:hover:text-white"
-                )}
-              >
-                SIGN UP
-              </Link> */}
-            </nav>
+            <SyncStatus />
           </div>
         </div>
       </header>

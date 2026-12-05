@@ -1,6 +1,7 @@
 import { Generated, Insertable, Selectable, Updateable } from 'kysely'
 
 export interface BoardPostsTable {
+  block_height?: number | null;
   id: Generated<number>;
   memo: string;
   datetime: string;
@@ -10,7 +11,7 @@ export interface BoardPostsTable {
   reply_zaddr?: string | null;
   reply_to_post?: number | null;
   reply_count?: number;
-  ispoll?: boolean;
+  ispoll?: number;
   board_name?: string | null;
   board_zaddr?: string | null;
 }

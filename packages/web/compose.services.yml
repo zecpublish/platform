@@ -1,0 +1,40 @@
+services:
+  nextapp:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment:
+      BOARD_LIVE_ORIGIN: http://board-indexer:3101
+  board-indexer:
+    build: { context: ., target: worker }
+    restart: unless-stopped
+    environment:
+      BOARD_LIVE_BIND: 0.0.0.0
+      BOARD_SYNC_INTERVAL_MS: ${BOARD_SYNC_INTERVAL_MS:-5000}
+      ZKOOL_GRAPHQL_URL: ${ZKOOL_GRAPHQL_URL:-http://zkool:8000/graphql}
+      ZKOOL_SUBSCRIPTIONS_URL: ${ZKOOL_SUBSCRIPTIONS_URL:-}
+      ZKOOL_TOKEN: ${ZKOOL_TOKEN:-}
+      ZKOOL_ACCOUNT_ID: ${ZKOOL_ACCOUNT_ID:-}
+      BOARD_CONFIRMATIONS: ${BOARD_CONFIRMATIONS:-10}
+  zkool:
+    profiles: [wallet]
+    image: ${ZKOOL_IMAGE:-hhanh00/zkool-graphql:6.37.0}
+    restart: unless-stopped
+    init: true
+    command:
+      - --db-path
+      - /data/board.db
+      - --coin
+      - "${ZKOOL_COIN:-0}"
+      - --lwd-url
+      - ${ZKOOL_LWD_URL:-https://zec.rocks:443}
+      - --bind-address
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --allow-unauthenticated
+      - --allow-unencrypted-database
+    environment:
+      HOME: /data
+    volumes:
+      - board_wallet:/data
+    networks: [wallet]

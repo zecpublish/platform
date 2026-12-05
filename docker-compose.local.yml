@@ -1,16 +1,17 @@
-version: '3' # Version of the Docker Compose file format
 services:
-  zpublish_web:
-    build:
-      context: ./packages/web
-      target: dev
-    command: npm run dev
+  nextapp:
+    build: { target: dev }
     environment:
-      - VIRTUAL_HOST=zpublish.local
-      - VIRTUAL_PORT=3000
-      - NODE_ENV=development
-      - NEXT_PUBLIC_APP_ENV=local
-    volumes:
-      - ./packages/web:/app
-      - /app/node_modules
-      - /app/.next
+      NODE_ENV: development
+      BOARD_REGTEST_CHEATMODE: ${BOARD_REGTEST_CHEATMODE:-1}
+      BOARD_REGTEST_CASHCOW_URL: http://host.docker.internal:18082/graphql
+      BOARD_REGTEST_ZEBRA_URL: http://host.docker.internal:18232
+    extra_hosts:
+      - host.docker.internal:host-gateway
+  board-indexer:
+    environment:
+      ZKOOL_GRAPHQL_URL: ${ZKOOL_GRAPHQL_URL:-http://host.docker.internal:18081/graphql}
+      BOARD_SYNC_INTERVAL_MS: ${BOARD_SYNC_INTERVAL_MS:-2000}
+      BOARD_CONFIRMATIONS: ${BOARD_CONFIRMATIONS:-1}
+    extra_hosts:
+      - host.docker.internal:host-gateway

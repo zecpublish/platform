@@ -1,0 +1,10 @@
+services:
+  nextapp:
+    networks: [default, nginx-proxy]
+    environment:
+      VIRTUAL_HOST: ${BOARD_HOST:-zpublish.org}
+      VIRTUAL_PORT: 3000
+      LETSENCRYPT_HOST: ${BOARD_HOST:-zpublish.org}
+networks:
+  nginx-proxy:
+    external: true

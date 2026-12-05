@@ -3,8 +3,7 @@
 import { JSONFilePreset } from 'lowdb/node';
 import SqliteDB from 'better-sqlite3';
 import { Low } from 'lowdb';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 
 export type Data = {
@@ -25,11 +24,9 @@ export type Data = {
   },
 };
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 export async function getDb() {
-  const db = await JSONFilePreset<Data>(path.join(__dirname, './db.json'), { posts: [], users: [] });
+  const db = await JSONFilePreset<Data>(process.env.ARCHIVE_DB_PATH || path.resolve('data/db.json'), { posts: [], users: [] });
 
   return db;
 }

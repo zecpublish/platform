@@ -4,3 +4,9 @@ db/zecpublish.db
 node_modules
 zec-wallet2.db
 zec-wallet.db
+
+.next
+.env*
+*.tsbuildinfo
+db/*.db*
+wallet_datadir

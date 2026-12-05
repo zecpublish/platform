@@ -115,3 +115,4 @@ redis.conf
 packages/api/data/zecpages/
 zec-wallet2.db
 zec-wallet.db
+packages/web/db/*.db*
