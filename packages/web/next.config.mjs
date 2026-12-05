@@ -1,3 +1,4 @@
+import boardBabel from './board-babel.cjs';
 import createMDX from '@next/mdx';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,11 @@ const nextConfig = (phase, { defaultConfig }) => {
    */
 
   const config = {
+    async rewrites() {
+      const origin = process.env.BOARD_LIVE_ORIGIN || 'http://127.0.0.1:3101'
+      return [{ source: '/board-live', destination: origin + '/board-live' }]
+    },
+    transpilePackages: ['react-strict-dom'],
     pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
     experimental: {
       turbo: {
@@ -41,6 +47,11 @@ const nextConfig = (phase, { defaultConfig }) => {
       },
     },
     webpack: (config) => {
+      config.module.rules.push({
+        test: /\.[jt]sx?$/, enforce: 'pre',
+        include: [path.join(__dirname, 'components/board-ui'), path.join(__dirname, 'node_modules/react-strict-dom/dist/dom')],
+        use: { loader: 'babel-loader', options: boardBabel },
+      });
       config.resolve.alias['@react-platform/svg/lib/cjs/core.js'] = path.resolve(__dirname, '.', 'node_modules', '@react-platform/svg/lib/cjs/core.web.js');
       return config;
     }

@@ -1,14 +1,23 @@
-version: '3'
 name: zpublish
 services:
-  zpublish_web:
-    build: ./packages/web
+  nextapp:
+    extends: { file: packages/web/compose.services.yml, service: nextapp }
     environment:
-      - PORT=3000
-    env_file: ./packages/web/.env
-    networks:
-      - elemental_net
+      ARCHIVE_DB_PATH: /app/archive/db.json
+    ports:
+      - "${BOARD_BIND:-127.0.0.1}:${BOARD_PORT:-3000}:3000"
+    volumes:
+      - ${BOARD_DATA_SOURCE:-board_data}:/app/db
+      - ./packages/web/data:/app/archive:ro
+  board-indexer:
+    extends: { file: packages/web/compose.services.yml, service: board-indexer }
+    networks: [wallet, default]
+    volumes:
+      - ${BOARD_DATA_SOURCE:-board_data}:/app/db
+  zkool:
+    extends: { file: packages/web/compose.services.yml, service: zkool }
 networks:
-  elemental_net:
-    external: true
-    driver: bridge
+  wallet: {}
+volumes:
+  board_data: {}
+  board_wallet: {}

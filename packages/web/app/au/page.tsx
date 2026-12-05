@@ -67,49 +67,29 @@ const useDirectory = (query?: UserQuery) =>
       // const data = await res.json();
       // const data = zecPagesData;
       const data = await getUsers({ pageParam, limit: 20 });
-      if (!data.hasMore) {
-        throw new Error('No more results')
-      }
 
       return {
         results: data.users,
         nextCursor: data.nextCursor,
-        totalPages: data.totalPages,
       };
     },
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      // console.log('lastPage.nextCursor', lastPage.nextCursor);
-      return lastPage.nextCursor && (lastPage.nextCursor < lastPage.totalPages) ? lastPage.nextCursor : undefined;
-      // return (lastPage.nextCursor || lastPage.length > 0) ?? undefined;
-    },
+    getNextPageParam: page => page.nextCursor ?? undefined,
     refetchOnWindowFocus: false,
   });
 
 export default function IndexPage() {
   const {
-    status,
+    isLoading,
     data,
-    error,
     isFetching,
     isFetchingNextPage,
-    isRefetching,
-    isFetchingPreviousPage,
+    isFetchNextPageError,
     fetchNextPage,
-    fetchPreviousPage,
     hasNextPage,
-    hasPreviousPage,
   } = useDirectory();
 
   const results = (data?.pages.map(page => page.results).flat() || []);
-
-  const rowCount = hasNextPage ? results.length + 1 : results.length;
-  const loadMoreRows = isFetchingNextPage
-    ? () => {}
-    : async ({ startIndex, stopIndex }: { startIndex: number, stopIndex: number }) => fetchNextPage();
-  const isRowLoaded = ({ index }: { index: number }) => {
-    return !hasNextPage || !!results[index] || index < results.length;
-  }
 
   return (
     <>
@@ -139,26 +119,12 @@ export default function IndexPage() {
             data={results}
             hasNextPage={hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
-            isRefetching={isRefetching}
+            isLoading={isLoading}
+            isFetchNextPageError={isFetchNextPageError}
             isFetching={isFetching}
             fetchNextPage={fetchNextPage}
-            onEndReached={async (res: { startIndex: number, stopIndex: number }) => {
-              await loadMoreRows(res);
-            }}
-            renderItem={({ item, index }: { item: any, index: number }) => {
-              // const { datetime, memo, txid, reply_to_post, reply_count: replyCount, id, likes, amount } = item || {};
-              const isLoaded = isRowLoaded({ index });
-
-              return (isLoaded && item?.id) ? (
-                <div className="my-2">
-                  <ZaddrCard key={item.id} user={item} />
-                </div>
-              ) : (
-                <div className="my-2">
-                  <ZaddrCard key={`index-${index}`} isLoading />
-                </div>
-              );
-            }}
+            loadingRow={<div className="my-2"><ZaddrCard isLoading /></div>}
+            renderItem={({ item }) => <div className="my-2"><ZaddrCard user={item} /></div>}
           />
         </div>
         <div className="container flex max-w-[64rem] flex-col items-center gap-4">

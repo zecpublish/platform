@@ -1,0 +1,2 @@
+// The board's cyan-to-mint address strip, embedded for the Figma image-fill renderer.
+export const addressGradient = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAECAIAAAD+n60jAAAA20lEQVR4nO3QxXGFAABAwdd/FXF3d3f3BNePu9wDFEAFzGwFC2LRyZEypBQpQY6RI+SwpQQoPoqH6qI6qKOWZqNZaCa6ga6ja+gqRkPBkDElTBFTwPzDavxi/WB/Y39hf2J/MHrvvOG84rzgPOM84T7iPrS8e7w7vFu8G/xr/KtWcElwQXBOcEZ4SnhCeEzUOCI6JDog3ifeI94laeyQbJNskW6SbpCuk611VslWyJfJl8gXKRY68xRzlLOUM5TTVFNUk50J6nHqMRDL4ajvCKEajvqOEOrhqOfoH+xJil3U4ivLAAAAAElFTkSuQmCC'

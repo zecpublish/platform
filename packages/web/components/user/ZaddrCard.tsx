@@ -73,7 +73,7 @@ export default function ZaddrCard ({ isLoading, user, copied, setCopied }: any) 
                 <Skeleton className="bg-[#323e5a] rounded-none h-5 w-20" />
               ) : (user?.zaddr && (
                 <div className="flex row bg-gradient dark:bg-gradient-dark w-full p-3 py-2 my-3">
-                  <div className="w-full">
+                  <div className="w-full min-w-0">
                     <div className="text-black dark:text-white">
                       <EllipsisBoxWrapper text={user.zaddr} offset={12} />
                     </div>

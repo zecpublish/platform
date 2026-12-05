@@ -1,0 +1,13 @@
+{
+  "mainnet": {
+    "viewingKey": "uview1q780ed9pvqjz6w3rcg4gxs5333sm6d7uqpfxrp294q3cztscr35janxlfu4c96x2kq6zktzd5gu9vsetf4zxsdg4jfdhf7l7ktxxuwtt3ttcds42e8z96yfyyjcg0lgq2qq9wsp7ytzsk75k0sdup4aw77zw30v2s4f6l85evwyvjw9mks4j0w3fvmnvw2ydycw26yhs9df6vwq0xcle9g3prgezfwrn32ja66qjpfh4ymydcclqde85c4psf5aaq4x0zn2sx2cyur56h9xuwtjcfg6ftzzzw56zxwd47r44neyseylp9xksushlg92ycf3tt4zhjxetc9wd3s0gj0ygeqr0v39lfju2etmd3275su78wnwh4mjac6efyrzm6dyzjesesg657",
+    "indexedThroughHeight": 3643495,
+    "prices": [{ "height": 0, "zats": 100000 }]
+  },
+  "testnet": {
+    "prices": [{ "height": 0, "zats": 100000 }]
+  },
+  "regtest": {
+    "prices": [{ "height": 0, "zats": 100000 }]
+  }
+}

@@ -3,17 +3,13 @@
 import { InfiniteLoader, List, AutoSizer, CellMeasurer, CellMeasurerCache, WindowScroller } from 'react-virtualized';
 import Measure from 'react-measure';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import zecPagesData from '@zpublish/components/data/zecpages_feed.json';
 
 import FlatList from "@/components/FlatList";
 import { ReplyValue, useZecPages } from '@/context/ZecPagesContext';
 import { useEffect, useState } from 'react';
 import ZecPostFeedItem from '@/components/social/ZecPostFeedItem';
-import { VStack } from '@/components/ui/vstack';
-import { Text } from '@/components/ui/text';
-import { HStack } from '@/components/ui/hstack';
+import { ThreadReplies } from '@/components/board-ui/thread-replies';
 import getPosts from './actions';
-import Link from 'next/link';
 import { getReplies } from './post/[id]/actions';
 
 const cache = new CellMeasurerCache({
@@ -25,15 +21,6 @@ type FeedProps = {
   boardname?: string;
 }
 
-type BoardFeedItem = typeof zecPagesData[0];
-
-type Board = BoardFeedItem & {
-  id: number;
-  name: string;
-  reply_to_post: string | undefined;
-  board_name?: string;
-}
-
 type BoardQuery = {
   boardname?: string,
 }
@@ -42,45 +29,32 @@ const useBoards = (query?: BoardQuery) =>
   useInfiniteQuery({
     queryKey: ["archive", query],
     queryFn: async ({ pageParam = 1 }: { pageParam: number }) => {
-      const isDev = false;
       // const url = isDev ? `http://test.local:9000/board/${pageParam}.json` : `https://be.zecpages.com/board/${pageParam}`;
       // const res = await fetch(url);
       // const data = await res.json();
       // const data = zecPagesData;
       const { boardname } = query || {};
       const data = await getPosts({ pageParam, limit: 20, boardName: boardname });
-      if (!data.hasMore) {
-        throw new Error('No more results')
-      }
 
       return {
         results: data.posts,
         nextCursor: data.nextCursor,
-        totalPages: data.totalPages,
       };
     },
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      // console.log('lastPage.nextCursor', lastPage.nextCursor);
-      return lastPage.nextCursor && (lastPage.nextCursor < lastPage.totalPages) ? lastPage.nextCursor : undefined;
-      // return (lastPage.nextCursor || lastPage.length > 0) ?? undefined;
-    },
+    getNextPageParam: page => page.nextCursor ?? undefined,
     refetchOnWindowFocus: false,
   });
 
 export default function Feed(props: FeedProps) {
   const {
-    status,
+    isLoading,
     data,
-    error,
     isFetching,
     isFetchingNextPage,
-    isRefetching,
-    isFetchingPreviousPage,
+    isFetchNextPageError,
     fetchNextPage,
-    fetchPreviousPage,
     hasNextPage,
-    hasPreviousPage,
   } = useBoards({
     boardname: props.boardname,
   });
@@ -125,45 +99,23 @@ export default function Feed(props: FeedProps) {
     fetchReplies();
   }, [results, addReply])
 
-  const rowCount = hasNextPage ? results.length + 1 : results.length;
-  const loadMoreRows = isFetchingNextPage
-    ? () => {}
-    : async ({ startIndex, stopIndex }: { startIndex: number, stopIndex: number }) => fetchNextPage();
-  const isRowLoaded = ({ index }: { index: number }) => {
-    // console.log({ hasNextPage })
-    // console.log(!!results[index])
-    // console.log({ index }, results.length)
-    return !hasNextPage || !!results[index] || index < results.length;
-  }
-
   return (
     <FlatList
       data={results}
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
-      isRefetching={isRefetching}
+      isLoading={isLoading}
+      isFetchNextPageError={isFetchNextPageError}
       fetchNextPage={fetchNextPage}
       isFetching={isFetching}
-      onEndReached={async (res: { startIndex: number, stopIndex: number }) => {
-        await loadMoreRows(res);
-      }}
-      renderItem={({ item, index }: { item: Board, index: number }) => {
-        const { datetime, memo, txid, reply_to_post, board_name, reply_count: replyCount, id, likes, amount } = item || {};
-        const isLoaded = isRowLoaded({ index });
-
-        // Line
-        // See all replies
-        // Line
-
-        if (reply_to_post) { return null; }
-        // if (replyCount > 0) {
-        //   console.log(replyCount > 0 && zecPagesState?.[id] && Object.keys(zecPagesState[id]).slice(0,2))
-        // }
-
-        return isLoaded && datetime && !reply_to_post ? (
+      loadingRow={<ZecPostFeedItem isLoading />}
+      renderItem={({ item }) => {
+        const { datetime, memo, txid, reply_to_post, board_name, reply_count: replyCount, id, likes, amount } = item;
+        if (!datetime || reply_to_post) return null;
+        return (
           <div className="my-2">
-            <ZecPostFeedItem // @ts-ignore
-              key={`id-${item?.id}` || `index-${index}`}
+            <ZecPostFeedItem
+              key={id}
               createdAt={new Date(Number(datetime))}
               replyToPostId={reply_to_post}
               text={memo}
@@ -195,59 +147,15 @@ export default function Feed(props: FeedProps) {
               // bg="#E9F7F9"
             />
             {replyCount > 0 && (
-              <div className="ml-10">
-                {zecPagesState?.[id] ? Object.keys(zecPagesState[id]).slice(0,2).map((k, i) => {
-                  const replyPost = zecPagesState[id][k];
-                  let _replyCount = Number(replyCount);
-                  const textContent = replyPost.memo?.replace(/^REPLY::\w+ /, '').trim();
-
-                  return !!textContent && (
-                    <div className="ml-10">
-                      {_replyCount > 3 && i === 0 && (
-                        <VStack>
-                          <VStack className="bg-black dark:bg-[#00FF7F] w-[1px] h-8" />
-                          <HStack className="my-2">
-                            <a href={`https://zecpublish.com/a/post/${id}/`} target="_blank" rel="noopener noreferrer">
-                              <Text className="text-blue-500 font-sans underline">See all replies</Text>
-                            </a>
-                          </HStack>
-                          <VStack className="bg-black dark:bg-[#00FF7F] w-[1px] h-8" />
-                        </VStack>
-                      )}
-                      <ZecPostFeedItem
-                        createdAt={new Date(Number(replyPost?.datetime))}
-                        replyToPostId={id}
-                        text={textContent}
-                        replyCount={i === 0 ? _replyCount : 0}
-                        likeCount={likes}
-                        id={replyPost.id}
-                      />
-                    </div>
-                  )
-                }) : (
-                  <ZecPostFeedItem
-                    isLoading
-                    isReply
-                    replyCount={1}
-                  />
+              <ThreadReplies>
+                {Object.values(zecPagesState?.[id] ?? {}).filter(reply => reply.id).slice(0, 2).map(reply =>
+                  <ZecPostFeedItem key={reply.id} isReply isArchive id={reply.id} txid={reply.txid}
+                    createdAt={reply.datetime ? new Date(Number(reply.datetime)) : undefined}
+                    text={reply.memo} replyCount={reply.reply_count} />
                 )}
-              </div>
+              </ThreadReplies>
             )}
           </div>
-        ) : (
-          <VStack>
-            <ZecPostFeedItem
-              isLoading
-              createdAt={new Date()}
-              replyToPostId={undefined}
-              text=""
-              replyCount={0}
-              likeCount={0}
-              id={0}
-              amount={0}
-              txid=""
-            />
-          </VStack>
         );
       }}
     />

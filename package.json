@@ -8,7 +8,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm --prefix packages/web test",
+    "figma:live": "node packages/design/board/figma-live.mjs"
   },
   "repository": {
     "type": "git",

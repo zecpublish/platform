@@ -1,6 +1,7 @@
 import { Generated, Insertable, Selectable, Updateable } from 'kysely'
 
 export interface LikesTable {
+  block_height?: number | null;
     id: Generated<number>;
     txid: string;
     post_id: number;

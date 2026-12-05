@@ -1,5 +1,6 @@
 
 
+import { ThreadReplies } from '@/components/board-ui/thread-replies'
 import ZecPostFeedItem from "@/components/social/ZecPostFeedItem"
 
 import CreatePost from "@/components/create-post"
@@ -89,7 +90,6 @@ export default async function IndexPage({ params, searchParams }: { params: { id
             createdAt={new Date(Number(post.datetime))}
             replyToPostId={post.reply_to_post}
             text={post.memo}
-            replyCount={post.reply_count ? post.reply_count : 0}
             likeCount={post.likes}
             id={post.id}
             txid={post.txid}
@@ -98,14 +98,15 @@ export default async function IndexPage({ params, searchParams }: { params: { id
             // mb={16}
           />
           {!!replies && (
-                <div className="ml-10">
+                <ThreadReplies>
                   {(replies.map((_post: any) => (
                     <ZecPostFeedItem
                       key={`id-${_post?.id}` || `txid-${_post.txid}`}
                       createdAt={new Date(Number(_post.datetime))}
                       replyToPostId={_post.reply_to_post}
                       text={_post.memo}
-                      replyCount={post.reply_count ? post.reply_count : 0}
+                      isReply
+                      replyCount={_post.reply_count ?? 0}
                       likeCount={_post.likes}
                       id={_post.id}
                       txid={_post.id}
@@ -114,7 +115,7 @@ export default async function IndexPage({ params, searchParams }: { params: { id
                       isArchive
                   />
                   )))}
-                </div>
+                </ThreadReplies>
           )}
           {/* <Feed /> */}
         </div>

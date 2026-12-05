@@ -2,6 +2,7 @@
 'use client'
 
 // Since QueryClientProvider relies on useContext under the hood, we have to put 'use client' on top
+import { BoardUpdates } from '@/components/board-updates'
 import {
   isServer,
   QueryClient,
@@ -44,6 +45,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const queryClient = getQueryClient()
 
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><BoardUpdates>{children}</BoardUpdates></QueryClientProvider>
   )
 }

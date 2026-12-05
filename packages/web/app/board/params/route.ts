@@ -1,11 +1,11 @@
-const boardZaddr = "zs1j29m7zdhhyy2eqrz89l4zhk0angqjh368gqkj2vgdyqmeuultteny36n3qsm47zn8du5sw3ts7f";
+import { getDb } from '@/data'
+import { boardQuote } from '@/data/wallet/quote'
+import { regtestEnabled } from '@/data/wallet/regtest'
 
-const prices = {
-  post: .001,
-  tweet: .01,
-  highlight: .1
-};
+export const dynamic = 'force-dynamic'
 
-export async function GET() {
-  return Response.json({ zaddr: boardZaddr, prices })
+export async function GET(request: Request) {
+  const quote = await boardQuote(await getDb(), new URL(request.url).searchParams.get('boost') ?? undefined)
+  if (!quote) return Response.json({ error: 'Board wallet is syncing' }, { status: 503 })
+  return Response.json({ ...quote, regtestTools: regtestEnabled(request.headers.get('host')) && quote.zaddr.startsWith('uregtest1') })
 }
