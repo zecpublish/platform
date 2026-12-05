@@ -22,7 +22,8 @@ export interface WalletConfig { url: string, account: number, confirmations: num
 export function walletConfig(): WalletConfig {
   const account = Number(process.env.ZKOOL_ACCOUNT_ID)
   const confirmations = Number(process.env.BOARD_CONFIRMATIONS ?? 10)
-  if (!Number.isSafeInteger(account) || account < 1) throw new Error('Set ZKOOL_ACCOUNT_ID to a dedicated board account')
+  if (!Number.isSafeInteger(account) || account < 1)
+    throw new Error('ZKOOL_ACCOUNT_ID must be the positive numeric ID of the board account. For a mainnet import, run wallet:provision and put its printed ZKOOL_ACCOUNT_ID line in your deployment .env.')
   if (!Number.isSafeInteger(confirmations) || confirmations < 1) throw new Error('Invalid BOARD_CONFIRMATIONS')
   return { url: process.env.ZKOOL_GRAPHQL_URL || 'http://127.0.0.1:18081/graphql', account, confirmations, token: process.env.ZKOOL_TOKEN, subscriptionUrl: process.env.ZKOOL_SUBSCRIPTIONS_URL || undefined }
 }
@@ -204,7 +205,8 @@ export async function syncBoard(db: Kysely<Database>, config: WalletConfig): Pro
     const previousById = new Map(previous.map(post => [post.txid, post]))
     const pending = previous.length !== previews.length || previews.some(post => {
       const old = previousById.get(post.txid)
-      return !old || old.board !== post.board || old.body !== post.body || old.block_height !== post.block_height
+      return !old || old.board !== post.board || old.body !== post.body || old.block_height !== post.block_height ||
+        (post.block_height !== null && state?.tip !== synchronize)
     })
     await trx.deleteFrom('pending_posts').execute()
     for (const post of previews) await trx.insertInto('pending_posts').values(post)

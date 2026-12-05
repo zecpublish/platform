@@ -136,7 +136,9 @@ export async function getDecayedPinned(db: Kysely<Database>, now = Date.now()) {
 }
 
 export function getPendingPosts(db: Kysely<Database>, filter: BoardFilter = {}, now = Date.now()) {
-  let query = db.selectFrom('pending_posts as p').select(['p.txid', 'p.body', 'p.board', 'p.block_height'])
+  let query = db.selectFrom('pending_posts as p')
+    .leftJoin('wallet_sync as w', join => join.on('w.id', '=', 1))
+    .select(['p.txid', 'p.body', 'p.board', 'p.block_height', sql<number | null>`w.tip - p.block_height + 1`.as('confirmations')])
     .where('p.observed_at', '>=', now - 90000)
     .where(eb => eb.not(eb.exists(eb.selectFrom('board_posts').select('id').whereRef('board_posts.txid', '=', 'p.txid'))))
   if (filter.board) query = query.where('p.board', '=', filter.board.toLowerCase())

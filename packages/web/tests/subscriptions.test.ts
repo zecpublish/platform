@@ -22,7 +22,7 @@ test('wallet subscription drives mempool and block commits, falls back and catch
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   let connections = 0
-  let notify: ((kind: string) => void) | undefined
+  let notify: ((kind: string, height?: number) => void) | undefined
   let active: WebSocket | undefined
   server.on('connection', socket => {
     assert.equal(socket.protocol, 'graphql-transport-ws')
@@ -37,8 +37,8 @@ test('wallet subscription drives mempool and block commits, falls back and catch
         assert.deepEqual(frame.payload.variables, { account: 1 })
         assert.match(frame.payload.query, /events\(idAccount: \$account\)/)
         connections++
-        notify = kind => socket.send(JSON.stringify({ type: 'next', id: frame.id, payload: {
-          data: { events: { type: kind, txid: kind === 'TX' ? 'sample' : '', height: 20 } },
+        notify = (kind, height = 0) => socket.send(JSON.stringify({ type: 'next', id: frame.id, payload: {
+          data: { events: { type: kind, txid: kind === 'TX' ? 'sample' : '', height } },
         } }))
       }
     })
@@ -62,7 +62,7 @@ test('wallet subscription drives mempool and block commits, falls back and catch
   const controller = new AbortController()
   const db = await openDb(':memory:')
   const run = indexWallet(db, { url: 'http://127.0.0.1:' + address.port + '/graphql', account: 1,
-    confirmations: 1, token: 'test-token' }, 250, controller.signal, update => updates.push(update))
+    confirmations: 3, token: 'test-token' }, 250, controller.signal, update => updates.push(update))
   try {
     await until(() => connections === 1 && updates.some(u => u.tip))
     await delay(100)
@@ -74,11 +74,23 @@ test('wallet subscription drives mempool and block commits, falls back and catch
     await until(() => updates.some(u => u.pending && !u.confirmed))
     assert.equal((await getPendingPosts(db))[0].body, tx.notes[0].memo)
     assert.equal(chainReads, before)
+    // The block can be announced before synchronize returns the new height.
+    notify!('BLOCK', 21)
+    await until(() => chainReads > before)
     inMempool = false
     tip++
-    notify!('BLOCK')
+    await until(() => updates.some(u => u.tip && u.pending))
+    assert.equal((await getPendingPosts(db))[0].confirmations, 1)
+    const afterMining = updates.length
+    tip++
+    notify!('BLOCK', tip)
+    await until(() => updates.slice(afterMining).some(u => u.tip && u.pending && !u.confirmed))
+    assert.equal((await getPendingPosts(db))[0].confirmations, 2)
+    tip++
+    notify!('BLOCK', tip)
     await until(() => updates.some(u => u.confirmed && u.tip))
     assert.equal((await getPendingPosts(db)).length, 0)
+    assert.equal((await db.selectFrom('board_posts').select('txid').execute()).length, 1)
     active!.terminate()
     const beforeFallback = chainReads
     await until(() => connections === 1 && chainReads >= beforeFallback + 2)

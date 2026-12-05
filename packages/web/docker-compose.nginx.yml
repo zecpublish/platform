@@ -1,6 +1,7 @@
 services:
   nextapp:
     environment:
+      VIRTUAL_HOST_NAME: zecpublish
       VIRTUAL_HOST: ${BOARD_HOST:-zecpublish.com}
       VIRTUAL_PORT: 3000
       LETSENCRYPT_HOST: ${BOARD_HOST:-zecpublish.com}

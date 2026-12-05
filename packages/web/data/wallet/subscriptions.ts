@@ -5,7 +5,7 @@ import type { WalletConfig } from './zkool'
 const query = 'subscription BoardEvents($account: Int!) { events(idAccount: $account) { type height txid } }'
 
 export async function watchWallet(config: WalletConfig, signal: AbortSignal,
-  onConnection: (connected: boolean) => void, onEvent: (kind: 'TX' | 'BLOCK') => void) {
+  onConnection: (connected: boolean) => void, onEvent: (kind: 'TX' | 'BLOCK', height: number) => void) {
   const url = new URL(config.subscriptionUrl ?? '/subscriptions', config.url)
   if (url.protocol === 'http:') url.protocol = 'ws:'
   if (url.protocol === 'https:') url.protocol = 'wss:'
@@ -25,7 +25,7 @@ export async function watchWallet(config: WalletConfig, signal: AbortSignal,
       })) {
         if (result.errors?.length) throw new Error('ZKool rejected the wallet event subscription')
         const event = result.data?.events
-        if (event?.type === 'BLOCK' || (event?.type === 'TX' && event.txid)) onEvent(event.type)
+        if (event?.type === 'BLOCK' || (event?.type === 'TX' && event.txid)) onEvent(event.type, event.height)
       }
     } catch {
       if (!signal.aborted) console.warn('ZKool event stream unavailable. Retrying with wallet polling active.')

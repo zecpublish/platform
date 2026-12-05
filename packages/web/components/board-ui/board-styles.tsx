@@ -30,7 +30,7 @@ export const s = css.create({
   receiverValue: { color: 'var(--board-text-muted, #a7b6ac)', fontSize: 12, overflowWrap: 'anywhere' },
   option: { display: 'flex', flexDirection: 'column', width: '100%', minHeight: 44, justifyContent: 'center', textAlign: 'left', backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingBlock: 4, paddingInline: 0, cursor: 'pointer' },
   chosen: { backgroundColor: 'var(--board-hover, #133020)' },
-  postText: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+  postText: { backgroundColor: 'var(--board-post-surface, var(--board-surface, #060908))', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   reply: { borderWidth: 0, backgroundColor: 'transparent' },
   date: { minWidth: 94, flexShrink: 0, fontSize: 12, lineHeight: '18px', textAlign: 'right', color: 'var(--board-text-muted, #a7b6ac)', textDecorationLine: 'none' },
   action: { display: 'flex', flexDirection: 'column', minWidth: 40, textAlign: 'left', justifyContent: 'center', paddingBlock: 5, paddingInline: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'var(--board-text-muted, #a7b6ac)', fontSize: 12, lineHeight: '18px', cursor: 'pointer', textDecorationLine: 'none' },
